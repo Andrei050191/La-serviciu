@@ -5,10 +5,12 @@ import { sumarAn, zileDinPerioada } from './concedii';
 const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie'];
 
 // Bucățile unei perioade, pe luni: 25.07–07.08 → iulie „25.07–31.07”, august „01.08–07.08”.
+// Zilele care trec în anul următor rămân în coloana „Decembrie” (ex. 20.12–10.01.27).
 const bucatiPeLuni = (perioada) => {
   const pe = {};
+  const an = Number(perioada.deLa.slice(0, 4));
   zileDinPerioada(perioada.deLa, perioada.panaLa).forEach(d => {
-    const l = d.getMonth();
+    const l = d.getFullYear() > an ? 11 : d.getMonth();
     if (!pe[l]) pe[l] = { start: d, sfarsit: d };
     else pe[l].sfarsit = d;
   });
@@ -63,7 +65,8 @@ export const genereazaGraficConcedii = async (personal, an) => {
     const peLuna = Array.from({ length: 12 }, () => []);
     s.perioade.forEach(per => {
       Object.entries(bucatiPeLuni(per)).forEach(([l, b]) => {
-        peLuna[l].push(`${format(b.start, 'dd.MM')}–${format(b.sfarsit, 'dd.MM')}`);
+        const trece = b.sfarsit.getFullYear() !== b.start.getFullYear();
+        peLuna[l].push(`${format(b.start, 'dd.MM')}–${format(b.sfarsit, trece ? 'dd.MM.yy' : 'dd.MM')}`);
       });
     });
     return new TableRow({

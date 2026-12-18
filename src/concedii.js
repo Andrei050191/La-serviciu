@@ -50,19 +50,29 @@ export const sumarAn = (persoana, an) => {
 };
 
 const fmt = (iso) => format(parseISO(iso), 'dd.MM.yyyy');
-export const textPerioada = (p) => `${format(parseISO(p.deLa), 'dd.MM')} – ${format(parseISO(p.panaLa), 'dd.MM.yyyy')}`;
+export const textPerioada = (p) => {
+  const acelasiAn = p.deLa.slice(0, 4) === p.panaLa.slice(0, 4);
+  return `${format(parseISO(p.deLa), acelasiAn ? 'dd.MM' : 'dd.MM.yyyy')} – ${format(parseISO(p.panaLa), 'dd.MM.yyyy')}`;
+};
 
 // Adaugă (perioadaVeche = null) sau modifică o perioadă. Întoarce { eroare } sau { ok: true }.
 export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, panaLa, onLog, eu }) => {
   if (!deLa || !panaLa || deLa > panaLa) return { eroare: 'Alege data de început și data de sfârșit.' };
-  if (deLa.slice(0, 4) !== String(an) || panaLa.slice(0, 4) !== String(an)) {
-    return { eroare: `Perioada trebuie să fie în anul ${an}. Dacă trece în anul următor, împarte-o în două.` };
+  // Perioada începe în anul `an` și se poate termina în anul următor (ex. 20.12.2026 – 10.01.2027).
+  // Toate zilele ei se scad din concediul anului `an`.
+  if (deLa.slice(0, 4) !== String(an)) {
+    return { eroare: `Perioada trebuie să înceapă în anul ${an}.` };
+  }
+  if (Number(panaLa.slice(0, 4)) > an + 1) {
+    return { eroare: `Perioada se poate termina cel târziu în anul ${an + 1}.` };
   }
 
   const { total, perioade } = dateAn(persoana, an);
   const altele = perioade.filter(p => p.id !== perioadaVeche?.id);
 
-  const suprapusa = altele.find(p => !(panaLa < p.deLa || deLa > p.panaLa));
+  // Suprapunere și cu perioadele din anul de dinainte / de după (pot trece peste Anul Nou).
+  const vecine = [...dateAn(persoana, an - 1).perioade, ...dateAn(persoana, an + 1).perioade];
+  const suprapusa = [...altele, ...vecine].find(p => !(panaLa < p.deLa || deLa > p.panaLa));
   if (suprapusa) return { eroare: `Se suprapune cu perioada ${textPerioada(suprapusa)}.` };
 
   const zileNoi = zileDinPerioada(deLa, panaLa);
