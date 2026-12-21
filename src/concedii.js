@@ -61,7 +61,9 @@ export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, pana
   if (!deLa || !panaLa || deLa > panaLa) return { eroare: 'Alege data de început și data de sfârșit.' };
   // Perioada începe în anul `an` și se poate termina în anul următor (ex. 20.12.2026 – 10.01.2027).
   // Toate zilele ei se scad din concediul anului `an`.
-  if (deLa.slice(0, 4) !== String(an)) {
+  // Excepție: restul unui concediu peste Anul Nou, întrerupt de altă absență, poate începe în ianuarie.
+  const restDupaAnulNou = perioadaVeche?.deLa.slice(0, 4) === String(an + 1) && deLa.slice(0, 4) === String(an + 1);
+  if (deLa.slice(0, 4) !== String(an) && !restDupaAnulNou) {
     return { eroare: `Perioada trebuie să înceapă în anul ${an}.` };
   }
   if (Number(panaLa.slice(0, 4)) > an + 1) {

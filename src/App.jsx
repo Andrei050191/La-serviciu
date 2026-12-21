@@ -238,7 +238,7 @@ function App() {
     }
   };
 
-  const logout = () => { vibreaza(30); localStorage.removeItem('userEfectiv'); setUserLogat(null); setPaginaCurenta('login'); };
+  const logout = () => { vibreaza(30); localStorage.removeItem('userEfectiv'); setUserLogat(null); setAvertizare(''); setPaginaCurenta('login'); };
 
   const numePentruIstoric = (m) => {
     if (!m) return "Necunoscut";
