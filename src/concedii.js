@@ -126,6 +126,33 @@ export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, pana
   return { ok: true };
 };
 
+// Când zile de concediu primesc alt status, ies și din planul anual (perioada se scurtează sau se împarte).
+// Întoarce câmpurile de adăugat la updateDoc; obiect gol dacă zilele nu sunt în plan.
+export const campuriFaraZile = (persoana, zile) => {
+  const scoase = new Set(zile.map(d => format(d, 'yyyy-MM-dd')));
+  const update = {};
+  Object.keys(persoana?.concedii || {}).forEach(an => {
+    const { total, perioade } = dateAn(persoana, an);
+    let schimbat = false;
+    const noi = perioade.flatMap(p => {
+      const toate = zileDinPerioada(p.deLa, p.panaLa).map(d => format(d, 'yyyy-MM-dd'));
+      if (!toate.some(z => scoase.has(z))) return [p];
+      schimbat = true;
+      const bucati = [];
+      let curenta = null;
+      toate.forEach(z => {
+        if (scoase.has(z)) { curenta = null; return; }
+        if (curenta) { curenta.panaLa = z; return; }
+        curenta = { id: bucati.length ? `${p.id}-${z}` : p.id, deLa: z, panaLa: z };
+        bucati.push(curenta);
+      });
+      return bucati;
+    });
+    if (schimbat) update[`concedii.${an}`] = { total, perioade: noi };
+  });
+  return update;
+};
+
 export const stergePerioada = async ({ persoana, an, perioada, onLog }) => {
   const { total, perioade } = dateAn(persoana, an);
   const update = {

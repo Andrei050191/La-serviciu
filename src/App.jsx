@@ -13,6 +13,7 @@ import CalendarInterval from './CalendarInterval';
 import GraficeServiciiPage from './GraficeServiciiPage';
 import ConcediuAnual, { RezumatConcediu } from './ConcediuAnual';
 import ConcediiAdminPage from './ConcediiAdminPage';
+import { campuriFaraZile, salveazaPerioada } from './concedii';
 import AnunturiAdminPage from './AnunturiAdminPage';
 import { STATUSURI_ABSENTA, serviciiPlanificateInZile, textConflict } from './verificareServicii';
 
@@ -296,6 +297,7 @@ function App() {
     if (nouStatus !== "Prezent la serviciu") {
       updateObj[`cantina_${ziKeyFiltru}`] = false;
     }
+    if (nouStatus !== 'Concediu') Object.assign(updateObj, campuriFaraZile(membru, [optiuniZile[ziSelectata].data]));
     await updateDoc(doc(db, "echipa", id), updateObj);
     await scrieIstoric("Schimbare status", {
       data: format(optiuniZile[ziSelectata].data, 'dd.MM.yyyy'),
@@ -319,11 +321,36 @@ function App() {
       return;
     }
     vibreaza(80);
+
+    // Concediul se trece și în planul anual, ca să se scadă din zilele rămase.
+    if (status === 'Concediu') {
+      let eroare;
+      try {
+        const r = await salveazaPerioada({
+          persoana, an: Number(deLa.slice(0, 4)), perioadaVeche: null, deLa, panaLa,
+          onLog: scrieIstoric, eu: persoana.id === userLogat?.id
+        });
+        eroare = r.eroare;
+      } catch (e) {
+        console.error(e);
+        eroare = 'Nu am putut salva concediul. Verifică internetul.';
+      }
+      setAvertizare(eroare || '');
+      if (eroare) {
+        vibreaza([80, 60, 80]);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      setMultiDeschis(null);
+      setMembruEditat(null);
+      return;
+    }
+
     const dataStart = parseISO(deLa);
     const zile = Array.from({ length: zileInterval }, (_, i) => addDays(dataStart, i));
     if (await esteBlocatDeServiciu(persoana, status, zile)) return;
 
-    const updates = {};
+    const updates = campuriFaraZile(persoana, zile);
     zile.forEach(d => {
       const key = format(d, 'yyyyMMdd');
       updates[`status_${key}`] = status;
