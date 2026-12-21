@@ -328,7 +328,7 @@ function App() {
       try {
         const r = await salveazaPerioada({
           persoana, an: Number(deLa.slice(0, 4)), perioadaVeche: null, deLa, panaLa,
-          onLog: scrieIstoric, eu: persoana.id === userLogat?.id
+          onLog: scrieIstoric, eu: persoana.id === userLogat?.id, uneste: true
         });
         eroare = r.eroare;
       } catch (e) {

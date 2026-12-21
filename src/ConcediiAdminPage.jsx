@@ -118,7 +118,7 @@ const ConcediiAdminPage = ({ onLog }) => {
               </button>
               {eDeschis && (
                 <div className="px-4 pb-4">
-                  <ConcediuAnual persoana={p} eu={false} onLog={onLog} />
+                  <ConcediuAnual persoana={p} eu={false} onLog={onLog} anInitial={an} />
                 </div>
               )}
             </div>

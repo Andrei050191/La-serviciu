@@ -56,7 +56,8 @@ export const textPerioada = (p) => {
 };
 
 // Adaugă (perioadaVeche = null) sau modifică o perioadă. Întoarce { eroare } sau { ok: true }.
-export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, panaLa, onLog, eu }) => {
+// `uneste`: dacă se suprapune cu perioade din același an, le prelungește (o singură perioadă), fără eroare.
+export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, panaLa, onLog, eu, uneste = false }) => {
   if (!deLa || !panaLa || deLa > panaLa) return { eroare: 'Alege data de început și data de sfârșit.' };
   // Perioada începe în anul `an` și se poate termina în anul următor (ex. 20.12.2026 – 10.01.2027).
   // Toate zilele ei se scad din concediul anului `an`.
@@ -68,7 +69,17 @@ export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, pana
   }
 
   const { total, perioade } = dateAn(persoana, an);
-  const altele = perioade.filter(p => p.id !== perioadaVeche?.id);
+  let altele = perioade.filter(p => p.id !== perioadaVeche?.id);
+  let unite = [];
+  if (uneste) {
+    const seAtinge = (p) => !(panaLa < p.deLa || deLa > p.panaLa);
+    unite = altele.filter(seAtinge);
+    altele = altele.filter(p => !seAtinge(p));
+    unite.forEach(p => {
+      if (p.deLa < deLa) deLa = p.deLa;
+      if (p.panaLa > panaLa) panaLa = p.panaLa;
+    });
+  }
 
   // Suprapunere și cu perioadele din anul de dinainte / de după (pot trece peste Anul Nou).
   const vecine = [...dateAn(persoana, an - 1).perioade, ...dateAn(persoana, an + 1).perioade];
@@ -84,6 +95,10 @@ export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, pana
 
   const cheiVechi = new Set(perioadaVeche ? zileDinPerioada(perioadaVeche.deLa, perioadaVeche.panaLa).map(d => format(d, 'yyyyMMdd')) : []);
   const cheiNoi = new Set(zileNoi.map(d => format(d, 'yyyyMMdd')));
+  unite.forEach(p => zileDinPerioada(p.deLa, p.panaLa).forEach(d => {
+    const k = format(d, 'yyyyMMdd');
+    if (persoana[`status_${k}`] === 'Concediu') cheiVechi.add(k);
+  }));
   const adaugate = zileNoi.filter(d => !cheiVechi.has(format(d, 'yyyyMMdd')));
   const scoase = [...cheiVechi].filter(k => !cheiNoi.has(k));
 
@@ -101,7 +116,7 @@ export const salveazaPerioada = async ({ persoana, an, perioadaVeche, deLa, pana
     return { eroare: `${eu ? 'Ești' : 'Este'} planificat la serviciu: ${lista}. Scoate${eu ? '-te' : '-l'} întâi din planificare.` };
   }
 
-  const perioada = { id: perioadaVeche?.id || `c${Date.now()}`, deLa, panaLa };
+  const perioada = { id: perioadaVeche?.id || unite[0]?.id || `c${Date.now()}`, deLa, panaLa };
   const update = {
     [`concedii.${an}`]: { total, perioade: [...altele, perioada].sort((a, b) => a.deLa.localeCompare(b.deLa)) }
   };

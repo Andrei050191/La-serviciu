@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { deleteField, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { Settings, ToggleLeft, ToggleRight, Save, Plus, Pencil, Trash2, History, X, GripVertical, CalendarDays, ShieldAlert, Users, Send, Megaphone, CalendarRange, Umbrella, FileText } from 'lucide-react';
 import { normalizeServiciiConfigurate, pozitieMaximaServicii } from './serviciiConfig';
 
@@ -167,6 +167,10 @@ const SetariServiciiPage = ({ onLog, onOpenIstoric, onOpenLuna, onOpenReguli, on
 
     const lista = normalizeServiciiConfigurate(serviciiConfigurate);
     const vechi = lista.find(s => s.id === editId);
+    if (lista.some(s => s.id !== editId && s.activ !== false && s.nume.toLowerCase() === nume.toLowerCase())) {
+      alert('Există deja un serviciu cu acest nume.');
+      return;
+    }
 
     const listaNoua = lista.map(s => s.id === editId ? { ...s, nume } : s);
 
@@ -181,6 +185,16 @@ const SetariServiciiPage = ({ onLog, onOpenIstoric, onOpenLuna, onOpenReguli, on
     setEditId(null);
     setEditNume('');
     await salveazaConfig(listaNoua, serviciiZilnicNou);
+
+    // Lista de Eligibilitate e ținută după numele serviciului: o mutăm pe numele nou, ca să nu se piardă.
+    if (vechi && vechi.nume !== nume && !numarInterventieDinNume(vechi.nume)) {
+      const refReguli = doc(db, "setari", "reguli_servicii");
+      const snap = await getDoc(refReguli);
+      const eligibili = snap.exists() ? snap.data()[vechi.nume] : null;
+      if (Array.isArray(eligibili)) {
+        await setDoc(refReguli, { [nume]: eligibili, [vechi.nume]: deleteField() }, { merge: true });
+      }
+    }
 
     if (onLog) {
       await onLog('Modificare serviciu', { inainte: vechi?.nume || '', dupa: nume }, null);

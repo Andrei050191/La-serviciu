@@ -7,9 +7,9 @@ import {
 } from './concedii';
 
 // Planificarea concediului anual pentru o persoană (o folosesc și omul, și adminul).
-const ConcediuAnual = ({ persoana, eu, onLog }) => {
+const ConcediuAnual = ({ persoana, eu, onLog, anInitial }) => {
   const anCurent = new Date().getFullYear();
-  const [an, setAn] = useState(anCurent);
+  const [an, setAn] = useState(anInitial || anCurent);
   const [editare, setEditare] = useState(null); // null | 'nou' | id perioadă
   const [deLa, setDeLa] = useState('');
   const [panaLa, setPanaLa] = useState('');
@@ -20,6 +20,10 @@ const ConcediuAnual = ({ persoana, eu, onLog }) => {
 
   if (!persoana) return null;
   const s = sumarAn(persoana, an);
+  // Anul trecut apare cât timp are un concediu care a trecut peste Anul Nou (sau dacă l-a ales adminul).
+  const cuAnulTrecut = (anInitial && anInitial < anCurent)
+    || sumarAn(persoana, anCurent - 1).perioade.some(p => p.panaLa >= `${anCurent}-01-01`);
+  const ani = [...(cuAnulTrecut ? [anCurent - 1] : []), anCurent, anCurent + 1];
   const azi = format(new Date(), 'yyyy-MM-dd');
 
   const vibreaza = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
@@ -90,7 +94,7 @@ const ConcediuAnual = ({ persoana, eu, onLog }) => {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        {[anCurent, anCurent + 1].map(a => (
+        {ani.map(a => (
           <button
             key={a}
             onClick={() => { setAn(a); setEditare(null); setMesaj(null); }}

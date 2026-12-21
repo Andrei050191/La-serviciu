@@ -96,6 +96,10 @@ const EfectivPage = ({ onLog }) => {
     }
 
     const codNou = String(formular.cod).trim();
+    if (codNou === '0000') {
+      alert("Parola 0000 este rezervată administratorului general. Alege alta.");
+      return;
+    }
     const parolaExista = personal.some(p => p.id !== idEditare && String(p.cod || '').trim() === codNou);
     if (parolaExista) {
       alert("Această parolă este deja folosită de altă persoană.");

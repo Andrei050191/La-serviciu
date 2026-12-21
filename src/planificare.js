@@ -3,6 +3,7 @@ import { addDoc, collection, doc, runTransaction, serverTimestamp, setDoc, updat
 import { addDays, format, parse } from 'date-fns';
 import { trimiteTelegram } from './telegram';
 import { normalizeServiciiConfigurate, numarInterventieDin, pozitieMaximaServicii } from './serviciiConfig';
+import { STATUSURI_ABSENTA } from './verificareServicii';
 
 // Logica de planificare comună pentru „Planificarea serviciilor” și „Grafice servicii”.
 // Regulile sunt exact cele din pagina de planificare (mutate aici, nu schimbate).
@@ -150,7 +151,7 @@ export const seteazaServiciu = async ({ ziKey, functie, pozitie, valoare, person
     const omV = personal.find(p => p.numeComplet === vechiulOmNume);
     if (omV) {
       const updateVechi = { [`status_${ziFiltru}`]: "Prezent la serviciu" };
-      if (!oameniMaine.includes(vechiulOmNume)) {
+      if (!oameniMaine.includes(vechiulOmNume) && !STATUSURI_ABSENTA.includes(omV[`status_${ziUrmatoareFiltru}`])) {
         updateVechi[`status_${ziUrmatoareFiltru}`] = "Prezent la serviciu";
       }
       await updateDoc(doc(db, "echipa", omV.id), updateVechi);
@@ -160,10 +161,13 @@ export const seteazaServiciu = async ({ ziKey, functie, pozitie, valoare, person
   if (valoare !== ALTA_SUBUNITATE && !esteInterventie) {
     const omN = personal.find(p => p.numeComplet === valoare);
     if (omN) {
-      await updateDoc(doc(db, "echipa", omN.id), {
-        [`status_${ziFiltru}`]: "În serviciu",
-        [`status_${ziUrmatoareFiltru}`]: "După serviciu"
-      });
+      const updateNou = { [`status_${ziFiltru}`]: "În serviciu" };
+      // A doua zi rămâne neatinsă dacă omul are deja concediu / altă absență sau alt serviciu.
+      const statusMaine = omN[`status_${ziUrmatoareFiltru}`];
+      if (statusMaine !== "În serviciu" && !STATUSURI_ABSENTA.includes(statusMaine)) {
+        updateNou[`status_${ziUrmatoareFiltru}`] = "După serviciu";
+      }
+      await updateDoc(doc(db, "echipa", omN.id), updateNou);
     }
   }
 
